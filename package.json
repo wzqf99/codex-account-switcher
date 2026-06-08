@@ -1,0 +1,55 @@
+{
+  "name": "codex-account-switcher",
+  "version": "0.1.0",
+  "description": "A local Electron app for switching Codex API-key based accounts.",
+  "main": "src/main.js",
+  "private": true,
+  "author": "Codex",
+  "scripts": {
+    "start": "electron .",
+    "check": "node --check src/main.js && node --check src/preload.js && node --check src/paths.js && node --check src/secret-store.js && node --check src/profile-store.js && node --check src/codex-config.js && node --check renderer/app.js && node --check scripts/smoke-test.js",
+    "smoke": "node scripts/smoke-test.js",
+    "dist": "set ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/&& electron-builder --win nsis portable"
+  },
+  "build": {
+    "appId": "local.codex.account-switcher",
+    "productName": "Codex Account Switcher",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "renderer/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Codex Account Switcher"
+    }
+  },
+  "devDependencies": {
+    "electron": "^37.0.0",
+    "electron-builder": "24.13.3"
+  }
+}

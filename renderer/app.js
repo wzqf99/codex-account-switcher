@@ -1,0 +1,265 @@
+const api = window.codexSwitcher;
+
+const elements = {
+  activeProfileLabel: document.querySelector('#activeProfileLabel'),
+  applyButton: document.querySelector('#applyButton'),
+  apiKeyInput: document.querySelector('#apiKeyInput'),
+  baseUrlInput: document.querySelector('#baseUrlInput'),
+  currentBaseUrl: document.querySelector('#currentBaseUrl'),
+  currentKey: document.querySelector('#currentKey'),
+  currentModel: document.querySelector('#currentModel'),
+  currentProvider: document.querySelector('#currentProvider'),
+  currentTitle: document.querySelector('#currentTitle'),
+  deleteButton: document.querySelector('#deleteButton'),
+  form: document.querySelector('#profileForm'),
+  formTitle: document.querySelector('#formTitle'),
+  importCurrentButton: document.querySelector('#importCurrentButton'),
+  modelInput: document.querySelector('#modelInput'),
+  nameInput: document.querySelector('#nameInput'),
+  newProfileButton: document.querySelector('#newProfileButton'),
+  pathText: document.querySelector('#pathText'),
+  profileList: document.querySelector('#profileList'),
+  providerIdInput: document.querySelector('#providerIdInput'),
+  providerNameInput: document.querySelector('#providerNameInput'),
+  refreshButton: document.querySelector('#refreshButton'),
+  requiresAuthInput: document.querySelector('#requiresAuthInput'),
+  reviewModelInput: document.querySelector('#reviewModelInput'),
+  saveButton: document.querySelector('#saveButton'),
+  statusText: document.querySelector('#statusText'),
+  wireApiInput: document.querySelector('#wireApiInput')
+};
+
+let state = null;
+let selectedProfileName = null;
+
+function setBusy(isBusy) {
+  for (const button of document.querySelectorAll('button')) {
+    button.disabled = isBusy;
+  }
+}
+
+function setStatus(message, isError = false) {
+  elements.statusText.textContent = message;
+  elements.statusText.style.color = isError ? 'var(--danger)' : 'var(--muted)';
+}
+
+function profileByName(name) {
+  return state?.profiles.find(profile => profile.name === name) || null;
+}
+
+function clearForm() {
+  selectedProfileName = null;
+  elements.formTitle.textContent = '新建档案';
+  elements.nameInput.disabled = false;
+  elements.nameInput.value = '';
+  elements.providerIdInput.value = state?.current.providerId || 'OpenAI';
+  elements.providerNameInput.value = state?.current.providerName || 'OpenAI';
+  elements.baseUrlInput.value = state?.current.baseUrl || '';
+  elements.wireApiInput.value = state?.current.wireApi || 'responses';
+  elements.modelInput.value = state?.current.model || 'gpt-5.5';
+  elements.reviewModelInput.value = state?.current.reviewModel || state?.current.model || 'gpt-5.5';
+  elements.apiKeyInput.value = '';
+  elements.requiresAuthInput.checked = state?.current.requiresOpenAIAuth !== false;
+  renderProfiles();
+  updateActionState();
+}
+
+function fillForm(profile) {
+  selectedProfileName = profile.name;
+  elements.formTitle.textContent = profile.name;
+  elements.nameInput.disabled = true;
+  elements.nameInput.value = profile.name;
+  elements.providerIdInput.value = profile.providerId;
+  elements.providerNameInput.value = profile.providerName || profile.providerId;
+  elements.baseUrlInput.value = profile.baseUrl;
+  elements.wireApiInput.value = profile.wireApi || 'responses';
+  elements.modelInput.value = profile.model;
+  elements.reviewModelInput.value = profile.reviewModel || profile.model;
+  elements.apiKeyInput.value = '';
+  elements.requiresAuthInput.checked = profile.requiresOpenAIAuth !== false;
+  renderProfiles();
+  updateActionState();
+}
+
+function formPayload() {
+  return {
+    name: elements.nameInput.value.trim(),
+    providerId: elements.providerIdInput.value.trim(),
+    providerName: elements.providerNameInput.value.trim(),
+    baseUrl: elements.baseUrlInput.value.trim(),
+    wireApi: elements.wireApiInput.value,
+    model: elements.modelInput.value.trim(),
+    reviewModel: elements.reviewModelInput.value.trim() || elements.modelInput.value.trim(),
+    apiKey: elements.apiKeyInput.value.trim(),
+    requiresOpenAIAuth: elements.requiresAuthInput.checked
+  };
+}
+
+function updateActionState() {
+  elements.applyButton.disabled = !selectedProfileName;
+  elements.deleteButton.disabled = !selectedProfileName;
+}
+
+function renderCurrent() {
+  const current = state.current;
+  const active = current.activeProfile || '未匹配档案';
+
+  elements.activeProfileLabel.textContent = active;
+  elements.currentTitle.textContent = active;
+  elements.currentProvider.textContent = current.providerId || '-';
+  elements.currentBaseUrl.textContent = current.baseUrl || '-';
+  elements.currentModel.textContent = current.model || '-';
+  elements.currentKey.textContent = current.maskedApiKey || '未设置';
+  elements.pathText.textContent = current.hasConfig && current.hasAuth ? 'config.toml / auth.json' : '配置不完整';
+}
+
+function renderProfiles() {
+  elements.profileList.replaceChildren();
+
+  if (!state.profiles.length) {
+    const empty = document.createElement('div');
+    empty.className = 'profile-item';
+    empty.innerHTML = '<div class="profile-name">暂无档案</div><div class="profile-meta">可从当前 Codex 导入</div>';
+    elements.profileList.appendChild(empty);
+    return;
+  }
+
+  for (const profile of state.profiles) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'profile-item';
+
+    if (profile.name === selectedProfileName) {
+      item.classList.add('selected');
+    }
+
+    if (profile.name === state.current.activeProfile) {
+      item.classList.add('active');
+    }
+
+    item.innerHTML = `
+      <div class="profile-name">
+        <span>${escapeHtml(profile.name)}</span>
+        <span>${escapeHtml(profile.maskedApiKey)}</span>
+      </div>
+      <div class="profile-meta">${escapeHtml(profile.providerId)} · ${escapeHtml(profile.model)}</div>
+      <div class="profile-meta">${escapeHtml(profile.baseUrl)}</div>
+    `;
+    item.addEventListener('click', () => fillForm(profile));
+    elements.profileList.appendChild(item);
+  }
+}
+
+function escapeHtml(value) {
+  return String(value || '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
+}
+
+async function refresh(keepSelection = true) {
+  const previousSelection = selectedProfileName;
+  state = await api.getState();
+  renderCurrent();
+
+  if (keepSelection && previousSelection && profileByName(previousSelection)) {
+    fillForm(profileByName(previousSelection));
+  } else if (!selectedProfileName) {
+    clearForm();
+  } else if (profileByName(selectedProfileName)) {
+    fillForm(profileByName(selectedProfileName));
+  } else {
+    clearForm();
+  }
+
+  renderProfiles();
+  updateActionState();
+}
+
+async function runAction(action, successMessage) {
+  setBusy(true);
+
+  try {
+    const result = await action();
+    await refresh(true);
+    setStatus(typeof successMessage === 'function' ? successMessage(result) : successMessage);
+    return result;
+  } catch (error) {
+    setStatus(error.message || String(error), true);
+    return null;
+  } finally {
+    setBusy(false);
+  }
+}
+
+elements.newProfileButton.addEventListener('click', () => {
+  clearForm();
+  setStatus('新建档案');
+});
+
+elements.refreshButton.addEventListener('click', () => {
+  runAction(() => refresh(true), '已刷新');
+});
+
+elements.form.addEventListener('submit', event => {
+  event.preventDefault();
+  const payload = formPayload();
+
+  runAction(
+    () => api.saveProfile(payload),
+    `已保存：${payload.name}`
+  );
+});
+
+elements.deleteButton.addEventListener('click', () => {
+  if (!selectedProfileName) {
+    return;
+  }
+
+  const name = selectedProfileName;
+
+  if (!window.confirm(`删除档案「${name}」？`)) {
+    return;
+  }
+
+  runAction(
+    () => api.deleteProfile(name),
+    `已删除：${name}`
+  ).then(() => {
+    clearForm();
+  });
+});
+
+elements.applyButton.addEventListener('click', () => {
+  if (!selectedProfileName) {
+    return;
+  }
+
+  const name = selectedProfileName;
+
+  runAction(
+    () => api.applyProfile(name),
+    result => `已切换到 ${name}，备份：${result.backupDir}`
+  );
+});
+
+elements.importCurrentButton.addEventListener('click', () => {
+  const name = elements.nameInput.value.trim();
+
+  if (!name) {
+    setStatus('请先填写档案名。', true);
+    elements.nameInput.focus();
+    return;
+  }
+
+  runAction(
+    () => api.importCurrentProfile(name),
+    `已导入当前 Codex：${name}`
+  );
+});
+
+refresh(false).catch(error => {
+  setStatus(error.message || String(error), true);
+});

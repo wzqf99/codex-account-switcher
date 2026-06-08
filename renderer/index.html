@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Codex Account Switcher</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">C</div>
+          <div>
+            <h1>Codex Switcher</h1>
+            <p id="activeProfileLabel">未匹配档案</p>
+          </div>
+        </div>
+
+        <div class="sidebar-actions">
+          <button id="newProfileButton" class="ghost-button" type="button">+ 新建</button>
+          <button id="refreshButton" class="icon-button" type="button" title="刷新">↻</button>
+        </div>
+
+        <div id="profileList" class="profile-list"></div>
+      </aside>
+
+      <section class="workspace">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">当前 Codex</p>
+            <h2 id="currentTitle">读取中</h2>
+          </div>
+          <button id="applyButton" class="primary-button" type="button">切换到此账号</button>
+        </header>
+
+        <section class="status-grid" aria-label="当前 Codex 配置">
+          <div class="status-tile">
+            <span>Provider</span>
+            <strong id="currentProvider">-</strong>
+          </div>
+          <div class="status-tile">
+            <span>Base URL</span>
+            <strong id="currentBaseUrl">-</strong>
+          </div>
+          <div class="status-tile">
+            <span>Model</span>
+            <strong id="currentModel">-</strong>
+          </div>
+          <div class="status-tile">
+            <span>Key</span>
+            <strong id="currentKey">-</strong>
+          </div>
+        </section>
+
+        <form id="profileForm" class="profile-form">
+          <div class="form-heading">
+            <div>
+              <p class="eyebrow">账号档案</p>
+              <h2 id="formTitle">新建档案</h2>
+            </div>
+            <button id="importCurrentButton" class="secondary-button" type="button">从当前导入</button>
+          </div>
+
+          <div class="form-grid">
+            <label>
+              <span>档案名</span>
+              <input id="nameInput" name="name" autocomplete="off" required>
+            </label>
+            <label>
+              <span>Provider ID</span>
+              <input id="providerIdInput" name="providerId" autocomplete="off" required>
+            </label>
+            <label>
+              <span>Provider 名称</span>
+              <input id="providerNameInput" name="providerName" autocomplete="off">
+            </label>
+            <label>
+              <span>Wire API</span>
+              <select id="wireApiInput" name="wireApi">
+                <option value="responses">responses</option>
+              </select>
+            </label>
+            <label class="wide">
+              <span>Base URL</span>
+              <input id="baseUrlInput" name="baseUrl" autocomplete="off" required>
+            </label>
+            <label>
+              <span>Model</span>
+              <input id="modelInput" name="model" autocomplete="off" required>
+            </label>
+            <label>
+              <span>Review Model</span>
+              <input id="reviewModelInput" name="reviewModel" autocomplete="off">
+            </label>
+            <label class="wide">
+              <span>API Key</span>
+              <input id="apiKeyInput" name="apiKey" type="password" autocomplete="new-password" placeholder="编辑已有档案时留空保留原 key">
+            </label>
+          </div>
+
+          <label class="toggle-row">
+            <input id="requiresAuthInput" name="requiresOpenAIAuth" type="checkbox" checked>
+            <span>requires_openai_auth</span>
+          </label>
+
+          <div class="form-actions">
+            <button id="saveButton" class="primary-button" type="submit">保存档案</button>
+            <button id="deleteButton" class="danger-button" type="button">删除档案</button>
+          </div>
+        </form>
+
+        <footer class="footer">
+          <span id="statusText">准备就绪</span>
+          <span id="pathText"></span>
+        </footer>
+      </section>
+    </main>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
