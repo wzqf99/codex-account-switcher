@@ -1,6 +1,12 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
-const { getCurrentCodexProfile, getPathInfo, applyProfile } = require('./codex-config');
+const {
+  applyProfile,
+  getCurrentCodexProfile,
+  getPathInfo,
+  listBackups,
+  restoreBackup
+} = require('./codex-config');
 const {
   deleteProfile,
   getProfileWithSecret,
@@ -58,6 +64,7 @@ ipcMain.handle('state:get', async () => {
 
   return {
     profiles: await listProfiles(),
+    backups: listBackups(),
     current: {
       providerId: current.providerId,
       providerName: current.providerName,
@@ -114,6 +121,8 @@ ipcMain.handle('profile:import-current', async (_event, name) => {
     apiKey: current.apiKey
   });
 });
+
+ipcMain.handle('backup:restore', async (_event, backupDir) => restoreBackup(backupDir));
 
 app.whenReady().then(() => {
   createWindow();

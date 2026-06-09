@@ -5,5 +5,6 @@ contextBridge.exposeInMainWorld('codexSwitcher', {
   saveProfile: input => ipcRenderer.invoke('profile:save', input),
   deleteProfile: name => ipcRenderer.invoke('profile:delete', name),
   applyProfile: name => ipcRenderer.invoke('profile:apply', name),
-  importCurrentProfile: name => ipcRenderer.invoke('profile:import-current', name)
+  importCurrentProfile: name => ipcRenderer.invoke('profile:import-current', name),
+  restoreBackup: backupDir => ipcRenderer.invoke('backup:restore', backupDir)
 });

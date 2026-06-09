@@ -4,6 +4,7 @@ const elements = {
   activeProfileLabel: document.querySelector('#activeProfileLabel'),
   applyButton: document.querySelector('#applyButton'),
   apiKeyInput: document.querySelector('#apiKeyInput'),
+  backupSelect: document.querySelector('#backupSelect'),
   baseUrlInput: document.querySelector('#baseUrlInput'),
   currentBaseUrl: document.querySelector('#currentBaseUrl'),
   currentKey: document.querySelector('#currentKey'),
@@ -23,8 +24,8 @@ const elements = {
   providerNameInput: document.querySelector('#providerNameInput'),
   refreshButton: document.querySelector('#refreshButton'),
   requiresAuthInput: document.querySelector('#requiresAuthInput'),
+  restoreBackupButton: document.querySelector('#restoreBackupButton'),
   reviewModelInput: document.querySelector('#reviewModelInput'),
-  saveButton: document.querySelector('#saveButton'),
   statusText: document.querySelector('#statusText'),
   wireApiInput: document.querySelector('#wireApiInput')
 };
@@ -98,6 +99,7 @@ function formPayload() {
 function updateActionState() {
   elements.applyButton.disabled = !selectedProfileName;
   elements.deleteButton.disabled = !selectedProfileName;
+  elements.restoreBackupButton.disabled = !elements.backupSelect.value;
 }
 
 function renderCurrent() {
@@ -150,6 +152,25 @@ function renderProfiles() {
   }
 }
 
+function renderBackups() {
+  elements.backupSelect.replaceChildren();
+
+  if (!state.backups?.length) {
+    const option = document.createElement('option');
+    option.value = '';
+    option.textContent = '暂无备份';
+    elements.backupSelect.appendChild(option);
+    return;
+  }
+
+  for (const backup of state.backups) {
+    const option = document.createElement('option');
+    option.value = backup.backupDir;
+    option.textContent = `${backup.name} · ${backup.hasConfig ? 'config' : '-'} / ${backup.hasAuth ? 'auth' : '-'}`;
+    elements.backupSelect.appendChild(option);
+  }
+}
+
 function escapeHtml(value) {
   return String(value || '')
     .replaceAll('&', '&amp;')
@@ -163,6 +184,7 @@ async function refresh(keepSelection = true) {
   const previousSelection = selectedProfileName;
   state = await api.getState();
   renderCurrent();
+  renderBackups();
 
   if (keepSelection && previousSelection && profileByName(previousSelection)) {
     fillForm(profileByName(previousSelection));
@@ -194,6 +216,19 @@ async function runAction(action, successMessage) {
   }
 }
 
+function confirmApply(profile) {
+  return window.confirm([
+    `确认切换到账号「${profile.name}」？`,
+    '',
+    `Provider: ${profile.providerId}`,
+    `Base URL: ${profile.baseUrl}`,
+    `Model: ${profile.model}`,
+    `Key: ${profile.maskedApiKey}`,
+    '',
+    '切换前会自动备份当前 config.toml 和 auth.json。'
+  ].join('\n'));
+}
+
 elements.newProfileButton.addEventListener('click', () => {
   clearForm();
   setStatus('新建档案');
@@ -202,6 +237,8 @@ elements.newProfileButton.addEventListener('click', () => {
 elements.refreshButton.addEventListener('click', () => {
   runAction(() => refresh(true), '已刷新');
 });
+
+elements.backupSelect.addEventListener('change', updateActionState);
 
 elements.form.addEventListener('submit', event => {
   event.preventDefault();
@@ -237,11 +274,32 @@ elements.applyButton.addEventListener('click', () => {
     return;
   }
 
-  const name = selectedProfileName;
+  const profile = profileByName(selectedProfileName);
+
+  if (!profile || !confirmApply(profile)) {
+    return;
+  }
 
   runAction(
-    () => api.applyProfile(name),
-    result => `已切换到 ${name}，备份：${result.backupDir}`
+    () => api.applyProfile(profile.name),
+    result => `已切换到 ${profile.name}，备份：${result.backupDir}`
+  );
+});
+
+elements.restoreBackupButton.addEventListener('click', () => {
+  const backupDir = elements.backupSelect.value;
+
+  if (!backupDir) {
+    return;
+  }
+
+  if (!window.confirm(`确认恢复这个备份？\n\n${backupDir}\n\n恢复前会再备份当前配置。`)) {
+    return;
+  }
+
+  runAction(
+    () => api.restoreBackup(backupDir),
+    result => `已恢复备份，当前配置安全备份在：${result.safetyBackupDir}`
   );
 });
 

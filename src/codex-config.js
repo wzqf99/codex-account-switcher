@@ -240,6 +240,71 @@ function backupCodexFiles() {
   };
 }
 
+function listBackups() {
+  if (!fs.existsSync(backupRoot)) {
+    return [];
+  }
+
+  return fs.readdirSync(backupRoot, { withFileTypes: true })
+    .filter(entry => entry.isDirectory())
+    .map(entry => {
+      const backupDir = path.join(backupRoot, entry.name);
+      const configBackupPath = path.join(backupDir, 'config.toml');
+      const authBackupPath = path.join(backupDir, 'auth.json');
+      const stat = fs.statSync(backupDir);
+
+      return {
+        name: entry.name,
+        backupDir,
+        createdAt: stat.mtime.toISOString(),
+        hasConfig: fs.existsSync(configBackupPath),
+        hasAuth: fs.existsSync(authBackupPath)
+      };
+    })
+    .sort((a, b) => b.name.localeCompare(a.name));
+}
+
+function assertBackupDir(backupDir) {
+  const resolvedRoot = path.resolve(backupRoot);
+  const resolvedBackupDir = path.resolve(String(backupDir || ''));
+
+  if (!resolvedBackupDir.startsWith(`${resolvedRoot}${path.sep}`)) {
+    throw new Error('备份路径不在 account-switcher 备份目录中。');
+  }
+
+  if (!fs.existsSync(resolvedBackupDir) || !fs.statSync(resolvedBackupDir).isDirectory()) {
+    throw new Error('找不到要恢复的备份。');
+  }
+
+  return resolvedBackupDir;
+}
+
+function restoreBackup(backupDir) {
+  const resolvedBackupDir = assertBackupDir(backupDir);
+  const safetyBackup = backupCodexFiles();
+  const restored = [];
+
+  for (const filename of ['config.toml', 'auth.json']) {
+    const sourcePath = path.join(resolvedBackupDir, filename);
+
+    if (fs.existsSync(sourcePath)) {
+      const targetPath = filename === 'config.toml' ? configPath : authPath;
+      fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+      fs.copyFileSync(sourcePath, targetPath);
+      restored.push(targetPath);
+    }
+  }
+
+  if (!restored.length) {
+    throw new Error('该备份中没有 config.toml 或 auth.json。');
+  }
+
+  return {
+    restored,
+    safetyBackupDir: safetyBackup.backupDir
+  };
+}
+
 function updateConfigForProfile(profile) {
   fs.mkdirSync(codexHome, { recursive: true });
 
@@ -294,5 +359,7 @@ function getPathInfo() {
 module.exports = {
   applyProfile,
   getCurrentCodexProfile,
-  getPathInfo
+  getPathInfo,
+  listBackups,
+  restoreBackup
 };
