@@ -86,14 +86,18 @@ async function toPublicProfile(profile) {
     reviewModel: profile.reviewModel,
     requiresOpenAIAuth: profile.requiresOpenAIAuth,
     maskedApiKey,
+    inactiveAt: profile.inactiveAt || null,
     createdAt: profile.createdAt,
     updatedAt: profile.updatedAt
   };
 }
 
-async function listProfiles() {
+async function listProfiles(options = {}) {
   const store = readStore();
-  return Promise.all(store.profiles.map(toPublicProfile));
+  const profiles = options.includeInactive
+    ? store.profiles
+    : store.profiles.filter(profile => !profile.inactiveAt);
+  return Promise.all(profiles.map(toPublicProfile));
 }
 
 function getRawProfile(name) {
@@ -104,8 +108,8 @@ function getRawProfile(name) {
 async function getProfileWithSecret(name) {
   const profile = getRawProfile(name);
 
-  if (!profile) {
-    throw new Error(`找不到账号档案：${name}`);
+  if (!profile || profile.inactiveAt) {
+    throw new Error(`找不到可用账号档案：${name}`);
   }
 
   return {
@@ -133,6 +137,7 @@ async function saveProfile(input) {
     reviewModel: String(input.reviewModel || input.model || '').trim(),
     requiresOpenAIAuth: Boolean(input.requiresOpenAIAuth),
     encryptedApiKey: apiKey ? await encryptSecret(apiKey) : existing.encryptedApiKey,
+    inactiveAt: null,
     createdAt: existing ? existing.createdAt : now,
     updatedAt: now
   };
@@ -161,6 +166,19 @@ function deleteProfile(name) {
   writeStore(store);
 }
 
+function deactivateProfile(name) {
+  const store = readStore();
+  const profile = store.profiles.find(item => item.name === name);
+
+  if (!profile) {
+    throw new Error(`找不到账号档案：${name}`);
+  }
+
+  profile.inactiveAt = new Date().toISOString();
+  profile.updatedAt = profile.inactiveAt;
+  writeStore(store);
+}
+
 async function saveImportedProfile(input) {
   const profile = {
     name: input.name,
@@ -185,6 +203,7 @@ function getStorePathInfo() {
 }
 
 module.exports = {
+  deactivateProfile,
   deleteProfile,
   getProfileWithSecret,
   getRawProfile,

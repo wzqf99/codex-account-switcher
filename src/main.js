@@ -8,6 +8,7 @@ const {
   restoreBackup
 } = require('./codex-config');
 const {
+  deactivateProfile,
   deleteProfile,
   getProfileWithSecret,
   getStorePathInfo,
@@ -39,7 +40,7 @@ function createWindow() {
 async function detectActiveProfile(current) {
   const store = readStore();
 
-  for (const profile of store.profiles) {
+  for (const profile of store.profiles.filter(item => !item.inactiveAt)) {
     try {
       const apiKey = await decryptSecret(profile.encryptedApiKey);
       const sameProvider = profile.providerId === current.providerId;
@@ -89,6 +90,11 @@ ipcMain.handle('profile:save', async (_event, input) => saveProfile(input));
 
 ipcMain.handle('profile:delete', async (_event, name) => {
   deleteProfile(name);
+  return true;
+});
+
+ipcMain.handle('profile:deactivate', async (_event, name) => {
+  deactivateProfile(name);
   return true;
 });
 

@@ -220,7 +220,7 @@ function formatStamp(date = new Date()) {
   ].join('');
 }
 
-function backupCodexFiles() {
+function backupCodexFiles(meta = {}) {
   const backupDir = path.join(backupRoot, formatStamp());
   fs.mkdirSync(backupDir, { recursive: true });
 
@@ -234,10 +234,30 @@ function backupCodexFiles() {
     }
   }
 
+  fs.writeFileSync(path.join(backupDir, 'meta.json'), `${JSON.stringify({
+    createdAt: new Date().toISOString(),
+    profileName: meta.profileName || '',
+    action: meta.action || 'backup'
+  }, null, 2)}${os.EOL}`, 'utf8');
+
   return {
     backupDir,
     copied
   };
+}
+
+function readBackupMeta(backupDir) {
+  const metaPath = path.join(backupDir, 'meta.json');
+
+  if (!fs.existsSync(metaPath)) {
+    return {};
+  }
+
+  try {
+    return JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+  } catch {
+    return {};
+  }
 }
 
 function listBackups() {
@@ -252,11 +272,14 @@ function listBackups() {
       const configBackupPath = path.join(backupDir, 'config.toml');
       const authBackupPath = path.join(backupDir, 'auth.json');
       const stat = fs.statSync(backupDir);
+      const meta = readBackupMeta(backupDir);
 
       return {
         name: entry.name,
         backupDir,
-        createdAt: stat.mtime.toISOString(),
+        createdAt: meta.createdAt || stat.mtime.toISOString(),
+        profileName: meta.profileName || '',
+        action: meta.action || 'backup',
         hasConfig: fs.existsSync(configBackupPath),
         hasAuth: fs.existsSync(authBackupPath)
       };
@@ -281,7 +304,7 @@ function assertBackupDir(backupDir) {
 
 function restoreBackup(backupDir) {
   const resolvedBackupDir = assertBackupDir(backupDir);
-  const safetyBackup = backupCodexFiles();
+  const safetyBackup = backupCodexFiles({ action: 'before-restore', profileName: '恢复前配置' });
   const restored = [];
 
   for (const filename of ['config.toml', 'auth.json']) {
@@ -339,7 +362,7 @@ function updateConfigForProfile(profile) {
 }
 
 function applyProfile(profile) {
-  const backup = backupCodexFiles();
+  const backup = backupCodexFiles({ action: 'before-apply', profileName: profile.name });
 
   updateConfigForProfile(profile);
   writeAuthApiKey(profile.apiKey);

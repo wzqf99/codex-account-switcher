@@ -11,6 +11,7 @@ const elements = {
   currentModel: document.querySelector('#currentModel'),
   currentProvider: document.querySelector('#currentProvider'),
   currentTitle: document.querySelector('#currentTitle'),
+  deactivateButton: document.querySelector('#deactivateButton'),
   deleteButton: document.querySelector('#deleteButton'),
   form: document.querySelector('#profileForm'),
   formTitle: document.querySelector('#formTitle'),
@@ -44,15 +45,53 @@ function setStatus(message, isError = false) {
   elements.statusText.style.color = isError ? 'var(--danger)' : 'var(--muted)';
 }
 
+function pad(value) {
+  return String(value).padStart(2, '0');
+}
+
+function formatDateTime(date = new Date()) {
+  return [
+    date.getFullYear(),
+    pad(date.getMonth() + 1),
+    pad(date.getDate())
+  ].join('-') + ' ' + [
+    pad(date.getHours()),
+    pad(date.getMinutes()),
+    pad(date.getSeconds())
+  ].join('-');
+}
+
+function formatBackupTime(value, fallback) {
+  const date = value ? new Date(value) : null;
+
+  if (!date || Number.isNaN(date.getTime())) {
+    return fallback || '-';
+  }
+
+  return [
+    date.getFullYear(),
+    pad(date.getMonth() + 1),
+    pad(date.getDate())
+  ].join('-') + ' ' + [
+    pad(date.getHours()),
+    pad(date.getMinutes()),
+    pad(date.getSeconds())
+  ].join(':');
+}
+
 function profileByName(name) {
   return state?.profiles.find(profile => profile.name === name) || null;
 }
 
 function clearForm() {
   selectedProfileName = null;
+  const generatedName = formatDateTime();
+
   elements.formTitle.textContent = '新建档案';
   elements.nameInput.disabled = false;
-  elements.nameInput.value = '';
+  elements.nameInput.value = generatedName;
+  elements.nameInput.focus();
+  elements.nameInput.setSelectionRange(0, 0);
   elements.providerIdInput.value = state?.current.providerId || 'OpenAI';
   elements.providerNameInput.value = state?.current.providerName || 'OpenAI';
   elements.baseUrlInput.value = state?.current.baseUrl || '';
@@ -97,8 +136,11 @@ function formPayload() {
 }
 
 function updateActionState() {
-  elements.applyButton.disabled = !selectedProfileName;
-  elements.deleteButton.disabled = !selectedProfileName;
+  const hasSelection = Boolean(selectedProfileName);
+
+  elements.applyButton.disabled = !hasSelection;
+  elements.deactivateButton.disabled = !hasSelection;
+  elements.deleteButton.disabled = !hasSelection;
   elements.restoreBackupButton.disabled = !elements.backupSelect.value;
 }
 
@@ -165,8 +207,10 @@ function renderBackups() {
 
   for (const backup of state.backups) {
     const option = document.createElement('option');
+    const profileName = backup.profileName || '未记录档案';
+
     option.value = backup.backupDir;
-    option.textContent = `${backup.name} · ${backup.hasConfig ? 'config' : '-'} / ${backup.hasAuth ? 'auth' : '-'}`;
+    option.textContent = `${formatBackupTime(backup.createdAt, backup.name)} · ${profileName}`;
     elements.backupSelect.appendChild(option);
   }
 }
@@ -250,6 +294,25 @@ elements.form.addEventListener('submit', event => {
   );
 });
 
+elements.deactivateButton.addEventListener('click', () => {
+  if (!selectedProfileName) {
+    return;
+  }
+
+  const name = selectedProfileName;
+
+  if (!window.confirm(`将档案「${name}」设为失效？\n\n失效后不会显示在左侧列表，但不会删除保存的数据。`)) {
+    return;
+  }
+
+  runAction(
+    () => api.deactivateProfile(name),
+    `已失效：${name}`
+  ).then(() => {
+    selectedProfileName = null;
+  });
+});
+
 elements.deleteButton.addEventListener('click', () => {
   if (!selectedProfileName) {
     return;
@@ -288,12 +351,13 @@ elements.applyButton.addEventListener('click', () => {
 
 elements.restoreBackupButton.addEventListener('click', () => {
   const backupDir = elements.backupSelect.value;
+  const backupLabel = elements.backupSelect.selectedOptions[0]?.textContent || backupDir;
 
   if (!backupDir) {
     return;
   }
 
-  if (!window.confirm(`确认恢复这个备份？\n\n${backupDir}\n\n恢复前会再备份当前配置。`)) {
+  if (!window.confirm(`确认恢复这个备份？\n\n${backupLabel}\n\n恢复前会再备份当前配置。`)) {
     return;
   }
 
