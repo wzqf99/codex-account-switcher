@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const fs = require('fs');
+const { app, BrowserWindow, dialog, ipcMain } = require('electron');
 const path = require('path');
 const {
   applyProfile,
@@ -10,6 +11,7 @@ const {
 const {
   deactivateProfile,
   deleteProfile,
+  exportVisibleProfiles,
   getProfileWithSecret,
   getStorePathInfo,
   listProfiles,
@@ -96,6 +98,35 @@ ipcMain.handle('profile:delete', async (_event, name) => {
 ipcMain.handle('profile:deactivate', async (_event, name) => {
   deactivateProfile(name);
   return true;
+});
+
+ipcMain.handle('profile:export-visible', async event => {
+  const profiles = await exportVisibleProfiles();
+
+  if (!profiles.length) {
+    throw new Error('当前列表没有可导出的档案。');
+  }
+
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const result = await dialog.showSaveDialog(win, {
+    title: '导出档案',
+    defaultPath: `codex-profiles-${new Date().toISOString().slice(0, 10)}.json`,
+    filters: [
+      { name: 'JSON 文件', extensions: ['json'] }
+    ]
+  });
+
+  if (result.canceled || !result.filePath) {
+    return { canceled: true, count: 0, filePath: null };
+  }
+
+  fs.writeFileSync(result.filePath, `${JSON.stringify(profiles, null, 2)}\n`, 'utf8');
+
+  return {
+    canceled: false,
+    count: profiles.length,
+    filePath: result.filePath
+  };
 });
 
 ipcMain.handle('profile:apply', async (_event, name) => {

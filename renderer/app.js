@@ -13,6 +13,7 @@ const elements = {
   currentTitle: document.querySelector('#currentTitle'),
   deactivateButton: document.querySelector('#deactivateButton'),
   deleteButton: document.querySelector('#deleteButton'),
+  exportProfilesButton: document.querySelector('#exportProfilesButton'),
   form: document.querySelector('#profileForm'),
   formTitle: document.querySelector('#formTitle'),
   importCurrentButton: document.querySelector('#importCurrentButton'),
@@ -142,6 +143,7 @@ function updateActionState() {
   elements.deactivateButton.disabled = !hasSelection;
   elements.deleteButton.disabled = !hasSelection;
   elements.restoreBackupButton.disabled = !elements.backupSelect.value;
+  elements.exportProfilesButton.disabled = !state?.profiles.length;
 }
 
 function renderCurrent() {
@@ -280,6 +282,13 @@ elements.newProfileButton.addEventListener('click', () => {
 
 elements.refreshButton.addEventListener('click', () => {
   runAction(() => refresh(true), '已刷新');
+});
+
+elements.exportProfilesButton.addEventListener('click', () => {
+  runAction(
+    () => api.exportVisibleProfiles(),
+    result => result.canceled ? '已取消导出' : `已导出 ${result.count} 个档案：${result.filePath}`
+  );
 });
 
 elements.backupSelect.addEventListener('change', updateActionState);

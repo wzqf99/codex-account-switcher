@@ -100,6 +100,16 @@ async function listProfiles(options = {}) {
   return Promise.all(profiles.map(toPublicProfile));
 }
 
+async function exportVisibleProfiles() {
+  const store = readStore();
+  const visibleProfiles = store.profiles.filter(profile => !profile.inactiveAt);
+
+  return Promise.all(visibleProfiles.map(async profile => ({
+    url: profile.baseUrl,
+    key: await decryptSecret(profile.encryptedApiKey)
+  })));
+}
+
 function getRawProfile(name) {
   const store = readStore();
   return store.profiles.find(profile => profile.name === name) || null;
@@ -208,6 +218,7 @@ module.exports = {
   getProfileWithSecret,
   getRawProfile,
   getStorePathInfo,
+  exportVisibleProfiles,
   listProfiles,
   readStore,
   saveImportedProfile,

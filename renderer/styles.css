@@ -12,7 +12,13 @@
   --danger: #ad3434;
   --danger-soft: #fae6e4;
   --focus: #d69e2e;
-  font-family: Inter, "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family:
+    Inter,
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
 }
 
 * {
@@ -116,6 +122,11 @@ label span {
 .sidebar-actions {
   display: flex;
   gap: 8px;
+}
+
+.export-button {
+  width: 100%;
+  max-height: 36px;
 }
 
 .ghost-button,
