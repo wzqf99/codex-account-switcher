@@ -58,16 +58,16 @@ const PROVIDER_PRESETS = {
     providerName: 'DeepSeek',
     baseUrl: 'https://api.deepseek.com',
     wireApi: 'chat',
-    model: 'deepseek-chat',
-    reviewModel: 'deepseek-chat'
+    model: 'deepseek-v4-pro',
+    reviewModel: 'deepseek-v4-pro'
   },
   xiaomi: {
     providerId: 'Xiaomi',
     providerName: 'Xiaomi',
-    baseUrl: '',
+    baseUrl: 'https://api.xiaomimimo.com/v1',
     wireApi: 'responses',
-    model: '',
-    reviewModel: ''
+    model: 'MiMo-V2-Pro',
+    reviewModel: 'MiMo-V2-Pro'
   }
 };
 
