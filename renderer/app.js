@@ -24,6 +24,7 @@ const elements = {
   profileList: document.querySelector('#profileList'),
   providerIdInput: document.querySelector('#providerIdInput'),
   providerNameInput: document.querySelector('#providerNameInput'),
+  providerPresetInput: document.querySelector('#providerPresetInput'),
   refreshButton: document.querySelector('#refreshButton'),
   requiresAuthInput: document.querySelector('#requiresAuthInput'),
   restoreBackupButton: document.querySelector('#restoreBackupButton'),
@@ -34,6 +35,41 @@ const elements = {
 
 let state = null;
 let selectedProfileName = null;
+
+const PROVIDER_PRESETS = {
+  custom: {
+    providerId: '',
+    providerName: '',
+    baseUrl: '',
+    wireApi: 'responses',
+    model: '',
+    reviewModel: ''
+  },
+  openai: {
+    providerId: 'OpenAI',
+    providerName: 'OpenAI',
+    baseUrl: 'https://api.openai.com/v1',
+    wireApi: 'responses',
+    model: 'gpt-5.5',
+    reviewModel: 'gpt-5.5'
+  },
+  deepseek: {
+    providerId: 'DeepSeek',
+    providerName: 'DeepSeek',
+    baseUrl: 'https://api.deepseek.com',
+    wireApi: 'chat',
+    model: 'deepseek-chat',
+    reviewModel: 'deepseek-chat'
+  },
+  xiaomi: {
+    providerId: 'Xiaomi',
+    providerName: 'Xiaomi',
+    baseUrl: '',
+    wireApi: 'responses',
+    model: '',
+    reviewModel: ''
+  }
+};
 
 function setBusy(isBusy) {
   for (const button of document.querySelectorAll('button')) {
@@ -84,6 +120,42 @@ function profileByName(name) {
   return state?.profiles.find(profile => profile.name === name) || null;
 }
 
+function detectPreset(profile) {
+  for (const [key, preset] of Object.entries(PROVIDER_PRESETS)) {
+    if (key !== 'custom' && profile.providerId === preset.providerId) {
+      return key;
+    }
+  }
+
+  return 'custom';
+}
+
+function applyProviderPreset(key) {
+  const preset = PROVIDER_PRESETS[key] || PROVIDER_PRESETS.custom;
+
+  if (preset.providerId) {
+    elements.providerIdInput.value = preset.providerId;
+  }
+
+  if (preset.providerName) {
+    elements.providerNameInput.value = preset.providerName;
+  }
+
+  if (preset.baseUrl) {
+    elements.baseUrlInput.value = preset.baseUrl;
+  }
+
+  elements.wireApiInput.value = preset.wireApi || 'responses';
+
+  if (preset.model) {
+    elements.modelInput.value = preset.model;
+  }
+
+  if (preset.reviewModel) {
+    elements.reviewModelInput.value = preset.reviewModel;
+  }
+}
+
 function clearForm() {
   selectedProfileName = null;
   const generatedName = formatDateTime();
@@ -101,6 +173,9 @@ function clearForm() {
   elements.reviewModelInput.value = state?.current.reviewModel || state?.current.model || 'gpt-5.5';
   elements.apiKeyInput.value = '';
   elements.requiresAuthInput.checked = state?.current.requiresOpenAIAuth !== false;
+  elements.providerPresetInput.value = detectPreset({
+    providerId: elements.providerIdInput.value
+  });
   renderProfiles();
   updateActionState();
 }
@@ -110,6 +185,7 @@ function fillForm(profile) {
   elements.formTitle.textContent = profile.name;
   elements.nameInput.disabled = true;
   elements.nameInput.value = profile.name;
+  elements.providerPresetInput.value = detectPreset(profile);
   elements.providerIdInput.value = profile.providerId;
   elements.providerNameInput.value = profile.providerName || profile.providerId;
   elements.baseUrlInput.value = profile.baseUrl;
@@ -292,6 +368,10 @@ elements.exportProfilesButton.addEventListener('click', () => {
 });
 
 elements.backupSelect.addEventListener('change', updateActionState);
+
+elements.providerPresetInput.addEventListener('change', () => {
+  applyProviderPreset(elements.providerPresetInput.value);
+});
 
 elements.form.addEventListener('submit', event => {
   event.preventDefault();

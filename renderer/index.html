@@ -66,6 +66,15 @@
 
           <div class="form-grid">
             <label>
+              <span>供应商预设</span>
+              <select id="providerPresetInput" name="providerPreset">
+                <option value="custom">Custom</option>
+                <option value="openai">OpenAI</option>
+                <option value="deepseek">DeepSeek</option>
+                <option value="xiaomi">Xiaomi</option>
+              </select>
+            </label>
+            <label>
               <span>档案名</span>
               <input id="nameInput" name="name" autocomplete="off" required>
             </label>
@@ -81,6 +90,7 @@
               <span>Wire API</span>
               <select id="wireApiInput" name="wireApi">
                 <option value="responses">responses</option>
+                <option value="chat">chat</option>
               </select>
             </label>
             <label class="wide">

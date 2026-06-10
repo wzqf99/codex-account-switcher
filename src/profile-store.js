@@ -58,8 +58,9 @@ function assertProfileInput(input, options = {}) {
     throw new Error('请填写模型名。');
   }
 
-  if (String(input.wireApi || 'responses').trim() !== 'responses') {
-    throw new Error('第一版固定使用 wire_api = "responses"。');
+  const wireApi = String(input.wireApi || 'responses').trim();
+  if (!['responses', 'chat'].includes(wireApi)) {
+    throw new Error('wire_api 只能是 responses 或 chat。');
   }
 
   if (options.requireApiKey && !String(input.apiKey || '').trim()) {
